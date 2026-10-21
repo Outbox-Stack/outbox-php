@@ -122,6 +122,8 @@ try {
 
 Pass the raw body exactly as received. Signatures follow Standard Webhooks; timestamps older than 5 minutes are rejected.
 
+`message.bounced` is a final hard bounce. `message.deferred` is a soft bounce or delivery delay and is not final, so don't give up on the address. Both carry `bounce_type`, `bounce_subtype`, `diagnostic` and `soft_bounce_count`, and `suppressed` says whether the event added the address to your suppressions. Events from test API keys have `test` set to `true`.
+
 ## Development
 
 ```sh

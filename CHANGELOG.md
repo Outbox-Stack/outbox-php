@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+Matches the Node SDK 0.5.
+
+- Documents `message.deferred` (soft bounce or delivery delay, not final) and the bounce fields `bounce_type`, `bounce_subtype`, `diagnostic`, `reason`, `soft_bounce_count`, `suppressed` and `test` on `Webhook::verify()` and in the README. Runtime behaviour is unchanged: the new fields were already in the returned array.
+
 ## 0.2.0
 
 Matches the Node SDK 0.4.0. Needs the API release with message paging and cancel (live on outboxstack.app).

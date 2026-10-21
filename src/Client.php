@@ -22,7 +22,7 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class Client
 {
-    public const VERSION = '0.2.0';
+    public const VERSION = '0.2.1';
     private const DEFAULT_BASE_URL = 'https://outboxstack.app';
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 

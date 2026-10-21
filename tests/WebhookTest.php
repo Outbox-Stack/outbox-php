@@ -23,6 +23,16 @@ final class WebhookTest extends TestCase
         self::assertSame('42', $event['data']['metadata']['order_id']);
     }
 
+    public function testDeferredEventKeepsTheBounceDetail(): void
+    {
+        $body = '{"type":"message.deferred","created_at":"2026-10-08T10:00:00Z","data":{"to":"ada@example.com","bounce_type":"soft","reason":"soft_bounce","soft_bounce_count":2,"suppressed":false,"test":true}}';
+        $key = base64_decode(substr(self::SECRET, 6), true);
+        $signature = base64_encode(hash_hmac('sha256', 'msg_3.1791300000.' . $body, (string) $key, true));
+        $event = Webhook::verify($body, ['webhook-id' => 'msg_3', 'webhook-timestamp' => '1791300000', 'webhook-signature' => 'v1,' . $signature], self::SECRET, now: self::NOW);
+        self::assertSame('message.deferred', $event['type']);
+        self::assertSame(['soft', 'soft_bounce', 2, false, true], [$event['data']['bounce_type'], $event['data']['reason'], $event['data']['soft_bounce_count'], $event['data']['suppressed'], $event['data']['test']]);
+    }
+
     /** @return iterable<string, array{string, array<string, mixed>, string, int}> */
     public static function rejected(): iterable
     {
