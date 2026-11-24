@@ -53,9 +53,9 @@ final class ParityTest extends TestCase
     public function testMessagePagesCarryFiltersAndCursor(): void
     {
         $client = $this->client([self::json(['messages' => [['id' => 'a']], 'next' => 'cur1'])]);
-        $page = $client->listMessagesPage(status: 'bounced', limit: 2, to: 'ada@', after: 'cur0');
+        $page = $client->listMessagesPage(status: 'bounced', limit: 2, to: 'ada@', after: 'cur0', stream: 'marketing');
         self::assertSame(['messages' => [['id' => 'a']], 'next' => 'cur1'], $page);
-        self::assertSame('https://mail.example.com/v1/messages?status=bounced&to=ada%40&limit=2&after=cur0', $this->url(0));
+        self::assertSame('https://mail.example.com/v1/messages?status=bounced&stream=marketing&to=ada%40&limit=2&after=cur0', $this->url(0));
     }
 
     public function testIterateMessagesFollowsEveryPage(): void

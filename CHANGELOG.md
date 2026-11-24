@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+Matches the Node SDK 0.6. Requires the matching API release for `message.suppressed` webhooks.
+
+- `listMessages()`, `listMessagesPage()` and `iterateMessages()` take `stream` (`transactional` or `marketing`) as a new last parameter.
+- `getMessage()` documents its shape for static analysis, including `events` and `problem` (the plain-language reason a message didn't arrive).
+- Documents `message.suppressed` (held back, never sent; `reason` and `description`) and the `unverified` suppression reason. `removeSuppression()` removes `manual` and `unverified` suppressions.
+
 ## 0.2.1
 
 Matches the Node SDK 0.5.

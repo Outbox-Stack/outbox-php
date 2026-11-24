@@ -14,9 +14,10 @@ final class Webhook
      * Pass the raw request body exactly as received, not re-encoded JSON.
      *
      * message.bounced is a final hard bounce. message.deferred is a soft bounce or delivery delay and is
-     * not final: `data.bounce_type` is "soft" for a soft bounce and null for a delay. Message events may
-     * also carry `bounce_subtype`, `diagnostic`, `reason`, `soft_bounce_count`, `suppressed` and, on test
-     * API keys, `test`.
+     * not final: `data.bounce_type` is "soft" for a soft bounce and null for a delay. message.suppressed was
+     * never sent: `data.reason` is a suppression reason or "known_dead_address", and `data.description` says
+     * why in plain words. Message events may also carry `bounce_subtype`, `diagnostic`, `reason`,
+     * `soft_bounce_count`, `suppressed` and, on test API keys, `test`.
      *
      * @param array<string, string|string[]> $headers
      * @return array{type: string, created_at: string, data: array<string, mixed>}

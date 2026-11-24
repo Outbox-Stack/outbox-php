@@ -68,17 +68,17 @@ Only a **queued** message can be cancelled. Each recipient of a multi-recipient 
 
 ## Suppressions
 
-Suppressed addresses are never sent to. Bounces, complaints and unsubscribes are added automatically; you can add your own.
+Suppressed addresses are never sent to. Bounces, complaints and unsubscribes are added automatically, and so are addresses that Amazon's pre-send check judged very unlikely to exist (reason `unverified`). You can add your own.
 
 ```php
 $outbox->addSuppression('ada@example.com');                     // reason "manual"
 foreach ($outbox->iterateSuppressions() as $s) {
     echo $s['email'], ' ', $s['reason'], PHP_EOL;
 }
-$outbox->removeSuppression('ada@example.com');                  // manual suppressions only
+$outbox->removeSuppression('ada@example.com');                  // manual and unverified suppressions only
 ```
 
-Suppression calls need a **full-access** API key; sending keys get `forbidden`. Removing a bounce, complaint or unsubscribe gives `conflict`. `removeSuppression()` is not retried automatically: a retry after a lost response would report `not_found` for an address that was removed.
+Suppression calls need a **full-access** API key; sending keys get `forbidden`. Removing an `unverified` suppression also skips Amazon's check for that address from then on. Removing a bounce, complaint or unsubscribe gives `conflict`. `removeSuppression()` is not retried automatically: a retry after a lost response would report `not_found` for an address that was removed.
 
 ## Retries and idempotency
 
@@ -123,6 +123,8 @@ try {
 Pass the raw body exactly as received. Signatures follow Standard Webhooks; timestamps older than 5 minutes are rejected.
 
 `message.bounced` is a final hard bounce. `message.deferred` is a soft bounce or delivery delay and is not final, so don't give up on the address. Both carry `bounce_type`, `bounce_subtype`, `diagnostic` and `soft_bounce_count`, and `suppressed` says whether the event added the address to your suppressions. Events from test API keys have `test` set to `true`.
+
+`message.suppressed` means the message was held back and never sent. `reason` is the suppression list reason (`bounce`, `complaint`, `unsubscribe`, `manual` or `unverified`) or `known_dead_address`, and `description` says why in plain words.
 
 ## Development
 

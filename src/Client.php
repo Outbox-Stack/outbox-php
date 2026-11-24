@@ -22,7 +22,7 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class Client
 {
-    public const VERSION = '0.2.1';
+    public const VERSION = '0.3.0';
     private const DEFAULT_BASE_URL = 'https://outboxstack.app';
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
@@ -113,12 +113,20 @@ final class Client
         return $this->request('POST', '/v1/messages/batch', ['messages' => array_map(self::encodeMessage(...), $messages)], null, $retryable);
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * The message with its provider feedback in `events`, oldest first. `problem` explains in plain words why
+     * it didn't reach the inbox when the latest feedback was a bounce, delay or skip; its `code` is for example
+     * address_not_found, domain_not_found, mailbox_full, unverified_address, previously_bounced,
+     * rejected_by_receiver, bounced, temporary_failure or delayed.
+     *
+     * @return array{id: string, status: string, stream: string, events: list<array{type: string, at: string, subtype?: string, diagnostic?: string}>, problem?: array{code: string, title: string, detail: string, action: string, diagnostic?: string, pending?: bool}, ...<string, mixed>}
+     */
     public function getMessage(string $id): array
     {
         if (preg_match(self::UUID, $id) !== 1) {
             throw new OutboxException('A message UUID is required');
         }
+        /** @var array{id: string, status: string, stream: string, events: list<array{type: string, at: string, subtype?: string, diagnostic?: string}>, problem?: array{code: string, title: string, detail: string, action: string, diagnostic?: string, pending?: bool}, ...<string, mixed>} */
         return $this->request('GET', '/v1/messages/' . $id, null, null, true);
     }
 
@@ -127,11 +135,12 @@ final class Client
      *
      * @param string|null $to Only recipients whose address contains this text (case-insensitive).
      * @param int|null $limit 1-200, default 50.
+     * @param string|null $stream "transactional" or "marketing".
      * @return list<array<string, mixed>>
      */
-    public function listMessages(?string $status = null, ?int $limit = null, ?string $to = null, ?string $after = null): array
+    public function listMessages(?string $status = null, ?int $limit = null, ?string $to = null, ?string $after = null, ?string $stream = null): array
     {
-        return $this->listMessagesPage($status, $limit, $to, $after)['messages'];
+        return $this->listMessagesPage($status, $limit, $to, $after, $stream)['messages'];
     }
 
     /**
@@ -139,9 +148,9 @@ final class Client
      *
      * @return array{messages: list<array<string, mixed>>, next: string|null}
      */
-    public function listMessagesPage(?string $status = null, ?int $limit = null, ?string $to = null, ?string $after = null): array
+    public function listMessagesPage(?string $status = null, ?int $limit = null, ?string $to = null, ?string $after = null, ?string $stream = null): array
     {
-        $page = $this->request('GET', '/v1/messages' . self::query(['status' => $status, 'to' => $to, 'limit' => $limit, 'after' => $after]), null, null, true);
+        $page = $this->request('GET', '/v1/messages' . self::query(['status' => $status, 'stream' => $stream, 'to' => $to, 'limit' => $limit, 'after' => $after]), null, null, true);
         /** @var array{messages: list<array<string, mixed>>, next: string|null} */
         return ['messages' => $page['messages'] ?? [], 'next' => is_string($page['next'] ?? null) ? $page['next'] : null];
     }
@@ -151,10 +160,10 @@ final class Client
      *
      * @return \Generator<int, array<string, mixed>>
      */
-    public function iterateMessages(?string $status = null, ?int $limit = null, ?string $to = null, ?string $after = null): \Generator
+    public function iterateMessages(?string $status = null, ?int $limit = null, ?string $to = null, ?string $after = null, ?string $stream = null): \Generator
     {
         do {
-            $page = $this->listMessagesPage($status, $limit, $to, $after);
+            $page = $this->listMessagesPage($status, $limit, $to, $after, $stream);
             yield from $page['messages'];
             $after = $page['next'];
         } while ($after !== null);
@@ -176,7 +185,9 @@ final class Client
     }
 
     /**
-     * The newest suppressed addresses. Suppression calls need a full-access API key.
+     * The newest suppressed addresses. Suppression calls need a full-access API key. `reason` is "bounce",
+     * "complaint", "unsubscribe", "manual", or "unverified" when Amazon's pre-send address check judged the
+     * inbox very unlikely to exist.
      *
      * @param int|null $limit 1-1000, default 1000.
      * @return list<array{email: string, reason: string, created_at: string}>
@@ -225,7 +236,8 @@ final class Client
     }
 
     /**
-     * Removes a "manual" suppression. Bounces, complaints and unsubscribes can't be removed (errorCode
+     * Removes a "manual" or "unverified" suppression; removing an "unverified" one also skips Amazon's address
+     * check for that address from then on. Bounces, complaints and unsubscribes can't be removed (errorCode
      * "conflict"); an address that isn't suppressed gives "not_found". Not retried automatically: a retry
      * after a lost response would report not_found for an address that was in fact removed.
      *
