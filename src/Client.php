@@ -22,7 +22,7 @@ use Psr\Http\Message\ResponseInterface;
  */
 final class Client
 {
-    public const VERSION = '0.3.0';
+    public const VERSION = '0.4.0';
     private const DEFAULT_BASE_URL = 'https://outboxstack.app';
     private const UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
 
@@ -31,6 +31,7 @@ final class Client
     private readonly ClientInterface $http;
     /** @var \Closure(int): void */
     private readonly \Closure $sleep;
+    private ?WhatsApp $whatsapp = null;
 
     /**
      * @param string|null $apiKey Defaults to the OUTBOX_API_KEY environment variable.
@@ -72,6 +73,12 @@ final class Client
         $this->sleep = $sleep ?? static function (int $ms): void {
             usleep($ms * 1000);
         };
+    }
+
+    /** WhatsApp sending and number management. Shares this client's key, timeout and retries. */
+    public function whatsapp(): WhatsApp
+    {
+        return $this->whatsapp ??= new WhatsApp(fn (string $method, string $path, ?array $body, bool $retryable): array => $this->request($method, $path, $body, null, $retryable));
     }
 
     /**
@@ -413,7 +420,8 @@ final class Client
         }
     }
 
-    private static function uuid(): string
+    /** @internal */
+    public static function uuid(): string
     {
         $b = random_bytes(16);
         $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);

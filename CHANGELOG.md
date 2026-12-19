@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+Adds WhatsApp. Matches the Node SDK 0.7 and Python SDK 0.4.
+
+- New `$outbox->whatsapp()` (`Outbox\WhatsApp`): `sendTemplate()`, `sendReply()`, `listMessages()`, `listConnections()`, `getConnection()`, `connect()`, `disconnect()`, `createOnboardingLink()`, `createTemplate()`, `listTemplates()`, `listTemplatesPage()` and `iterateTemplates()`. It shares the client's key, timeout and retries.
+- WhatsApp sends carry their idempotency key (8-128 characters) in the request body, generated when you don't pass one. `disconnect()` and `createTemplate()` are not retried.
+- `Webhook::verify()` documents the `whatsapp.message.received`, `whatsapp.message.status`, `whatsapp.message.echo`, `whatsapp.connection.created` and `whatsapp.connection.deleted` events.
+
 ## 0.3.0
 
 Matches the Node SDK 0.6. Requires the matching API release for `message.suppressed` webhooks.

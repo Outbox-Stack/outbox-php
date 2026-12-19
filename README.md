@@ -80,6 +80,62 @@ $outbox->removeSuppression('ada@example.com');                  // manual and un
 
 Suppression calls need a **full-access** API key; sending keys get `forbidden`. Removing an `unverified` suppression also skips Amazon's check for that address from then on. Removing a bounce, complaint or unsubscribe gives `conflict`. `removeSuppression()` is not retried automatically: a retry after a lost response would report `not_found` for an address that was removed.
 
+## WhatsApp
+
+`$outbox->whatsapp()` sends WhatsApp messages and manages the numbers behind them. It uses the same API key, timeout and retries as email. If you have several connected numbers, pass `phoneNumberId` to say which one to use. With one number you can leave it out.
+
+Send an approved template. `optInConfirmed` must be `true`: it says the recipient agreed to get WhatsApp messages from your business. Every send carries an idempotency key in the request body, generated when you don't pass one, so a retry never sends twice.
+
+```php
+$result = $outbox->whatsapp()->sendTemplate([
+    'to' => '2348012345678',        // digits, international format, no +
+    'templateName' => 'order_update',
+    'language' => 'en_US',
+    'optInConfirmed' => true,
+    'parameters' => ['Ada', '#1042'],
+], idempotencyKey: 'order-1042-shipped');
+// ['id' => '...', 'status' => 'queued', 'providerId' => 'wamid...']
+```
+
+Reply with buttons. Free-form replies only work inside the 24-hour window after the person last messaged you. Outside it, send a template.
+
+```php
+$outbox->whatsapp()->sendReply([
+    'to' => '2348012345678',
+    'replyTo' => $event['data']['message_id'],
+    'text' => 'Is this a good time to call?',
+    'buttons' => [['id' => 'yes', 'title' => 'Yes'], ['id' => 'later', 'title' => 'Later']],
+]);
+```
+
+Onboard a customer's number. Create a link, send `url` to your customer, and let them connect their own number with their own Meta account. You get a `whatsapp.connection.created` webhook carrying your `externalRef`.
+
+```php
+$link = $outbox->whatsapp()->createOnboardingLink(['externalRef' => 'customer_42', 'label' => 'Acme Store']);
+// $link['url'], $link['expiresAt']
+
+$event = Webhook::verify(file_get_contents('php://input'), getallheaders(), getenv('OUTBOX_WEBHOOK_SECRET'));
+if ($event['type'] === 'whatsapp.connection.created') {
+    $event['data']['external_ref'];      // "customer_42"
+    $event['data']['phone_number_id'];
+}
+```
+
+`connect()` is for platforms that already hold a Meta system-user access token. Most partners should use onboarding links.
+
+List templates, and submit new ones for review:
+
+```php
+foreach ($outbox->whatsapp()->iterateTemplates() as $template) {
+    echo $template['name'], ' ', $template['status'], "\n";
+}
+$outbox->whatsapp()->createTemplate(['name' => 'order_update', 'language' => 'en_US', 'category' => 'UTILITY', 'body' => 'Hi {{1}}, order {{2}} shipped.', 'examples' => ['Ada', '#1042']]);
+```
+
+Other methods: `listMessages()`, `listConnections()`, `getConnection()`, `disconnect()`, `listTemplates()` and `listTemplatesPage()`. A person who replied STOP gives `recipient_opted_out` (403). `disconnect()` and `createTemplate()` are not retried automatically, because a retry after a lost response would report `not_found` or create a duplicate.
+
+Incoming messages and delivery status arrive as webhooks: `whatsapp.message.received`, `whatsapp.message.status`, `whatsapp.message.echo`, `whatsapp.connection.created` and `whatsapp.connection.deleted`. Switch on `$event['type']`.
+
 ## Retries and idempotency
 
 Timeouts, connection errors, 408, 429, 5xx and 2xx responses with an unreadable body are retried up to `maxRetries` times (default 2), honouring `Retry-After` (seconds or an HTTP date). 4xx errors are never retried. Every `send()` carries an idempotency key, generated when you don't pass one, so a retry never sends twice. Pass your own key, derived from the event that triggered the email, to stay safe across job retries too.
