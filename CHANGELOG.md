@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- `Webhook::verify()` documents the `email.received` event (mail arrived on one of your receiving hostnames) with its full array shape for static analysis.
+
 ## 0.4.0
 
 Adds WhatsApp. Matches the Node SDK 0.7 and Python SDK 0.4.
