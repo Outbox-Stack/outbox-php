@@ -182,6 +182,26 @@ Pass the raw body exactly as received. Signatures follow Standard Webhooks; time
 
 `message.suppressed` means the message was held back and never sent. `reason` is the suppression list reason (`bounce`, `complaint`, `unsubscribe`, `manual` or `unverified`) or `known_dead_address`, and `description` says why in plain words.
 
+### Incoming email
+
+`email.received` carries the mail that arrived on your receiving hostname. Give each conversation its own reply address (such as `r-abc123@reply.example.com`) and read the token back from `to`:
+
+```php
+try {
+    $event = Webhook::verify(file_get_contents('php://input'), getallheaders(), getenv('OUTBOX_WEBHOOK_SECRET'));
+} catch (WebhookVerificationException) {
+    http_response_code(400);
+    exit;
+}
+// Never answer an auto-reply or a bounce, or two systems can mail each other forever.
+if ($event['type'] === 'email.received' && !$event['data']['auto_reply']['detected']) {
+    $token = explode('@', $event['data']['to'][0] ?? '')[0];
+    saveReply($token, $event['data']['from']['address'], $event['data']['text']);
+}
+```
+
+Anyone can write to your hostname, so check that the token exists. `$event['data']['html']` is exactly what the sender wrote: sanitize it before you show it. An event can be larger than 512 KB, so keep your server's request size limit above that.
+
 ## Development
 
 ```sh
